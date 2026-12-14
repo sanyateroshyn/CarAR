@@ -1,0 +1,192 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #222;
+  font-family: system-ui, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+canvas {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+/* Відео з камери від 8th Wall — під 3D-полотном */
+#xr8-canvas {
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.pill.exit { background: #c0392b; }
+.pill.model { background: rgba(0, 0, 0, 0.55); }
+[hidden] { display: none !important; }
+
+/* Оверлей на весь екран; сам він не ловить дотики, лише його кнопки */
+#overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+#overlay button,
+#overlay .joystick { pointer-events: auto; }
+
+#topbar {
+  position: absolute;
+  top: 12px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+#hint {
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  text-align: center;
+}
+
+#debug {
+  color: #ffe082;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 4px 10px;
+  border-radius: 10px;
+  font: 12px/1.4 ui-monospace, Menlo, monospace;
+  text-align: center;
+}
+
+.pill {
+  font-size: 16px;
+  padding: 10px 20px;
+  border-radius: 24px;
+  border: none;
+  background: #2b7cff;
+  color: #fff;
+}
+
+/* ---------- Джойстик ---------- */
+.joystick {
+  position: absolute;
+  left: 24px;
+  bottom: 32px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  touch-action: none;
+}
+.joystick .knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 60px;
+  height: 60px;
+  margin: -30px 0 0 -30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  will-change: transform;
+}
+
+/* ---------- Повзунок розміру (праворуч, посередині) ---------- */
+#size-control {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-60%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+}
+#size-label {
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 10px;
+  padding: 4px 8px;
+  min-width: 64px;
+}
+#size-label small { display: block; opacity: 0.75; font-size: 11px; }
+.size-end { font-size: 11px; opacity: 0.8; text-shadow: 0 0 3px #000; }
+
+/* Власний вертикальний повзунок (pointer events) — однаково працює на iPhone, Android і ПК.
+   Сам трек широкий (44px), щоб легко попадати пальцем; видима смужка — ::before */
+#size-track {
+  position: relative;
+  width: 44px;
+  height: 200px;
+  touch-action: none;
+  cursor: pointer;
+}
+#size-track::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.45);
+}
+#size-fill {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 6px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: #2b7cff;
+}
+#size-thumb {
+  position: absolute;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  margin: 0 0 -13px -13px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #2b7cff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+/* ---------- Кнопки ---------- */
+#buttons {
+  position: absolute;
+  right: 24px;
+  bottom: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 16px;
+}
+.btn-row { display: flex; gap: 16px; }
+.round {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font-size: 13px;
+  touch-action: manipulation;
+}
+.round:active { background: rgba(43, 124, 255, 0.7); }
+.round.on { background: rgba(255, 200, 40, 0.75); color: #000; }

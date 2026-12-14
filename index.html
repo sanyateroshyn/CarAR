@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>AR Машинка</title>
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Import map: дозволяє писати import * as THREE from 'three' без збирача -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Цей елемент стає DOM Overlay у WebXR: HTML поверх камери -->
+  <div id="overlay">
+    <div id="topbar">
+      <div class="row">
+        <button id="btn-xr" class="pill" hidden>AR (WebXR)</button>
+        <button id="btn-8w" class="pill">AR (8th Wall)</button>
+        <button id="btn-exit" class="pill exit" hidden>Вийти</button>
+        <button id="btn-model" class="pill model">Машина</button>
+      </div>
+      <div id="hint">Режим перегляду (без AR)</div>
+      <div id="debug" hidden></div>
+    </div>
+
+    <!-- Розмір машинки: від іграшки до реального авто -->
+    <div id="size-control">
+      <div id="size-label">35 см<small>1:12</small></div>
+      <div id="size-track">
+        <div id="size-fill"></div>
+        <div id="size-thumb"></div>
+      </div>
+      <div class="size-end">10 см</div>
+    </div>
+
+    <div id="joystick" class="joystick">
+      <div class="knob"></div>
+    </div>
+
+    <div id="buttons">
+      <button id="btn-place" class="round">Поставити</button>
+      <div class="btn-row">
+        <button id="btn-doors" class="round" hidden>Двері</button>
+        <button id="btn-lights" class="round">Фари</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

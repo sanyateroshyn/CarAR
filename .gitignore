@@ -1,0 +1,6 @@
+CarModel/
+*.blend
+*.blend1
+node_modules/
+.DS_Store
+Thumbs.db
