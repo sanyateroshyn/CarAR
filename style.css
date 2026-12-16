@@ -47,6 +47,7 @@ canvas {
 }
 #overlay button,
 #overlay .joystick,
+#tuning .chips,
 #size-track { pointer-events: auto; }
 
 /* ---------- Кнопки (спільний стиль) ---------- */
@@ -110,6 +111,56 @@ canvas {
   font: 11px/1.4 ui-monospace, Menlo, monospace;
   text-shadow: 0 0 3px #000;
 }
+
+/* ---------- Панель тюнінгу (під кнопками машинок) ---------- */
+#tuning {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 96px);
+  left: var(--pad);
+  right: calc(var(--pad) + 40px); /* праворуч — повзунок розміру */
+  max-width: 520px;
+  padding: 8px 10px;
+  border-radius: 20px;
+  background: var(--btn);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tune-row { display: flex; align-items: center; gap: 8px; }
+.tune-row > span { flex: none; width: 52px; font-size: 13px; opacity: 0.8; }
+/* Ряд гортається пальцем, якщо не влазить */
+.chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  padding: 2px;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none;
+  min-width: 40px;
+  height: 34px;
+  padding: 0 10px;
+  border: 3px solid transparent;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font: 500 15px/1 system-ui, -apple-system, sans-serif;
+  touch-action: manipulation;
+}
+.chip.active { border-color: var(--accent); }
+.chip.color {
+  min-width: 34px;
+  width: 34px;
+  padding: 0;
+  border: 3px solid rgba(255, 255, 255, 0.35);
+}
+.chip.color.active { border-color: var(--accent); box-shadow: 0 0 0 2px #fff inset; }
 
 /* ---------- Повзунок розміру (праворуч) ---------- */
 /* Сам трек широкий (44px), щоб легко попадати пальцем; видима смужка — ::before і #size-fill */

@@ -23,6 +23,13 @@
     <div id="hint"></div>
     <div id="debug" hidden></div>
 
+    <!-- Тюнінг (лише машинки з tuning у js/models.js): обвіс, капот, колір -->
+    <div id="tuning" hidden>
+      <div class="tune-row"><span>Обвіс</span><div class="chips" id="tune-kits"></div></div>
+      <div class="tune-row"><span>Капот</span><div class="chips" id="tune-hoods"></div></div>
+      <div class="tune-row"><span>Колір</span><div class="chips" id="tune-colors"></div></div>
+    </div>
+
     <!-- Розмір машинки: від іграшки (низ) до реального авто (верх) -->
     <div id="size-control">
       <div id="size-track">
@@ -38,6 +45,7 @@
     <div id="buttons">
       <button id="btn-place" class="btn">Розмістити</button>
       <button id="btn-doors" class="btn" hidden>Двері</button>
+      <button id="btn-tuning" class="btn" hidden>Тюнінг</button>
       <button id="btn-lights" class="btn">Фари</button>
     </div>
   </div>

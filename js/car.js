@@ -40,6 +40,7 @@ export class Car extends THREE.Group {
     this.wheels = [];
     this.lights = null;
     this.view = null;
+    this.prepared = null;  // підготовлена модель, що зараз на сцені (з її тюнінгом)
 
     this.modelCache = new Map(); // id → Promise підготовленої моделі (щоб перемикання було миттєвим)
     this.loadToken = 0;          // щоб пізнє завантаження не перебило новіший вибір
@@ -97,6 +98,7 @@ export class Car extends THREE.Group {
   // Ставить готовий вигляд: модель, колеса, параметри фізики, світло, тінь
   applyView(v) {
     if (this.view) this.remove(this.view);
+    this.prepared = v;
     this.view = v.object;
     this.model = v.object;
     this.add(this.view);
@@ -115,6 +117,22 @@ export class Car extends THREE.Group {
     this.realLength = v.realLength;
     this.shadow.scale.set(v.width * 1.1, 1, v.length * 1.05);
     this.installLights(v.lights);
+  }
+
+  // =====================================================================
+  // Тюнінг (лише моделі з tuning у js/models.js): обвіс, капот, колір.
+  // Стан зберігається в самій моделі — при поверненні до машинки тюнінг той самий
+  // =====================================================================
+  get tuning() {
+    return this.prepared?.tuning || null;
+  }
+
+  // part — { kit?, hood?, color? }
+  setTuning(part) {
+    const v = this.prepared;
+    if (!v?.tuning) return;
+    Object.assign(v.tuning.state, part);
+    applyTuning(v);
   }
 
   // Для налаштування нової моделі: які матеріали в ній є (викликай з консолі: carAR.car.listMaterials())
@@ -260,8 +278,11 @@ async function prepareModel(config, onProgress) {
   const gltf = await getLoader().loadAsync(config.url, onProgress);
   const model = gltf.scene;
 
+  // Тюнінг: усі варіанти деталей лежать у моделі, видно лише вибрані (до вимірів — щоб рахувати сток)
+  const tuning = config.tuning ? prepareTuning(model, config.tuning) : null;
+
   // Масштаб до іграшки: беремо довжину моделі вздовж Z (модель експортована в реальних метрах)
-  const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+  const size = visibleBox(model).getSize(new THREE.Vector3());
   const k = TOY_LENGTH / size.z;
   model.scale.setScalar(k);
 
@@ -271,7 +292,7 @@ async function prepareModel(config, onProgress) {
     const steerPivot = model.getObjectByName(`Wheel_${key}`);
     const spin = model.getObjectByName(`Spin_${key}`);
     if (!steerPivot || !spin) throw new Error(`У моделі ${config.url} нема Wheel_${key} / Spin_${key}`);
-    wheels.push({ steerPivot, spin, isFront: key[0] === 'F' });
+    wheels.push({ steerPivot, spin, isFront: key[0] === 'F', baseX: steerPivot.position.x });
   }
   // Двері (необов'язково): Door_XX з pivot на петлях. Ліві (L) відчиняються в +X, праві — в -X
   const doors = [];
@@ -288,12 +309,12 @@ async function prepareModel(config, onProgress) {
   tintWindows(model, config.windows || [], config.windowTint ?? DEFAULT_WINDOW_TINT);
 
   // Фари шукаємо, поки модель ще ні до чого не прикріплена — координати виходять у системі машини
-  const box = new THREE.Box3().setFromObject(model);
+  const box = visibleBox(model);
   const head = findLamps(model, config.headlights || [], 'front') || guessLamps(box, 'front');
   const tail = findLamps(model, config.taillights || [], 'back') || guessLamps(box, 'back');
 
-  return {
-    object: model, wheels, doors,
+  const prepared = {
+    object: model, wheels, doors, tuning,
     wheelBase: Math.abs(fl.z - rl.z) * k,
     wheelRadius: fl.y * k, // центр колеса на висоті радіуса (низ шин на y = 0)
     width: size.x * k, length: size.z * k,
@@ -304,6 +325,46 @@ async function prepareModel(config, onProgress) {
       lensMaterials: head.materials, tailMaterials: tail.materials,
     },
   };
+  if (tuning) applyTuning(prepared);
+  return prepared;
+}
+
+// Габарити лише видимих деталей (Box3.setFromObject рахує й сховані варіанти тюнінгу)
+function visibleBox(model) {
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  model.traverseVisible((o) => { if (o.isMesh) box.expandByObject(o); });
+  return box;
+}
+
+// Деталі-варіанти позначені в GLB полями userData.kits / userData.hood (див. tools/convert_mps.py)
+function prepareTuning(model, cfg) {
+  const variants = [];
+  const paints = new Set();
+  model.traverse((o) => {
+    if (o.userData.kits || o.userData.hood) variants.push(o);
+    if (o.isMesh && o.material?.name === (cfg.paintMaterial || 'paint')) paints.add(o.material);
+  });
+  const state = { kit: cfg.kits[0].id, hood: cfg.hoods[0].id, color: cfg.colors[0] };
+  const t = { config: cfg, state, variants, paints: [...paints] };
+  for (const o of variants) o.visible = isVariantShown(o, state);
+  return t;
+}
+
+function isVariantShown(o, state) {
+  const { kits, hood } = o.userData;
+  if (kits && !kits.split(' ').includes(state.kit)) return false;
+  if (hood && !hood.split(' ').includes(state.hood)) return false;
+  return true;
+}
+
+function applyTuning(v) {
+  const { config, state, variants, paints } = v.tuning;
+  for (const o of variants) o.visible = isVariantShown(o, state);
+  for (const m of paints) m.color.set(state.color);
+  // Широкий кузов — ширші арки: колеса виносимо назовні (координати моделі — у метрах)
+  const wide = config.kits.find((k) => k.id === state.kit)?.wide ? config.wideTrack || 0 : 0;
+  for (const w of v.wheels) w.steerPivot.position.x = w.baseX + Math.sign(w.baseX) * wide;
 }
 
 // Сила тонування вікон за замовчуванням (0 — прозоре, 1 — повністю чорне); для кожної машинки — windowTint у models.js

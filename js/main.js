@@ -17,6 +17,8 @@ const modelsBar = document.getElementById('models');
 const btnPlace = document.getElementById('btn-place');
 const btnLights = document.getElementById('btn-lights');
 const btnDoors = document.getElementById('btn-doors');
+const btnTuning = document.getElementById('btn-tuning');
+const tuningPanel = document.getElementById('tuning');
 const startScreen = document.getElementById('start');
 const btnStart = document.getElementById('btn-start');
 const loadingScreen = document.getElementById('loading');
@@ -110,6 +112,7 @@ async function selectModel(index) {
   setCarLength(sliderToLength(v)); // у моделі своя реальна довжина — перераховуємо
   syncSlider();
   updateDoorsButton();
+  updateTuning();
 }
 
 // =====================================================================
@@ -324,6 +327,75 @@ function updateDoorsButton() {
 btnDoors.addEventListener('click', () => {
   car.toggleDoors();
   updateDoorsButton();
+});
+
+// =====================================================================
+// Тюнінг: кнопка є лише в машинок з tuning (js/models.js); панель — обвіс, капот, колір
+// =====================================================================
+const tuneRows = {
+  kit: document.getElementById('tune-kits'),
+  hood: document.getElementById('tune-hoods'),
+  color: document.getElementById('tune-colors'),
+};
+let tuningFor = null; // для якої моделі збудовані кнопки панелі
+
+function buildTuningChips(cfg) {
+  const make = (row, key, items) => {
+    row.replaceChildren(...items.map(({ value, label, color }) => {
+      const b = document.createElement('button');
+      b.className = color ? 'chip color' : 'chip';
+      b.dataset.value = value;
+      if (color) {
+        b.style.background = color;
+        b.setAttribute('aria-label', color);
+      } else {
+        b.textContent = label;
+      }
+      b.addEventListener('click', () => {
+        car.setTuning({ [key]: value });
+        markTuning();
+      });
+      return b;
+    }));
+  };
+  make(tuneRows.kit, 'kit', cfg.kits.map((k) => ({ value: k.id, label: k.label })));
+  make(tuneRows.hood, 'hood', cfg.hoods.map((h) => ({ value: h.id, label: h.label })));
+  make(tuneRows.color, 'color', cfg.colors.map((c) => ({ value: c, color: c })));
+}
+
+// Підсвітити вибране
+function markTuning() {
+  const state = car.tuning?.state;
+  if (!state) return;
+  for (const [key, row] of Object.entries(tuneRows)) {
+    for (const b of row.children) {
+      const on = b.dataset.value === state[key];
+      b.classList.toggle('active', on);
+      // Вибраний не влазить у ряд — прокручуємо до нього
+      const x = b.offsetLeft - row.offsetLeft;
+      if (on && (x < row.scrollLeft || x + b.offsetWidth > row.scrollLeft + row.clientWidth)) {
+        row.scrollLeft = x - (row.clientWidth - b.offsetWidth) / 2;
+      }
+    }
+  }
+}
+
+function updateTuning() {
+  const t = car.tuning;
+  btnTuning.hidden = !t;
+  if (!t) {
+    tuningPanel.hidden = true;
+  } else if (tuningFor !== t) {
+    buildTuningChips(t.config);
+    tuningFor = t;
+  }
+  btnTuning.classList.toggle('on', !tuningPanel.hidden);
+  markTuning();
+}
+
+btnTuning.addEventListener('click', () => {
+  tuningPanel.hidden = !tuningPanel.hidden;
+  updateTuning();
 });
 
 // =====================================================================
