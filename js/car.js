@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { CarLights, LIGHTS_OFF } from './car-lights.js';
 
-// Машинка: фізика руху однакова, а вигляд — або з примітивів, або з GLB-моделі.
+// Машинка: GLB-модель (js/models.js) + фізика руху. Поки модель не завантажилась — машинки не видно.
 // Розміри в метрах (в AR 1 одиниця = 1 метр).
 // Локальні осі машинки: перед = +Z, верх = +Y, ліво = +X.
 
@@ -17,9 +17,6 @@ const STEER_SPEED = THREE.MathUtils.degToRad(180); // рад/с — як шви�
 // Двері: кут повного відчинення і швидкість
 const DOOR_OPEN_ANGLE = THREE.MathUtils.degToRad(65);
 const DOOR_SPEED = THREE.MathUtils.degToRad(110); // рад/с
-
-// Розміри примітивної машинки
-const PRIM = { wheelRadius: 0.04, wheelWidth: 0.03, wheelBase: 0.22, track: 0.17 };
 
 export class Car extends THREE.Group {
   constructor() {
@@ -35,38 +32,32 @@ export class Car extends THREE.Group {
 
     // Розмір: уся машина (вигляд + фізика) масштабується від TOY_LENGTH
     this.sizeScale = 1;
-    this.realLength = 4.3; // реальна довжина авто, м (для моделі береться з GLB)
+    this.realLength = 4.3; // реальна довжина авто, м (береться з моделі після завантаження)
 
-    // Параметри, які потрібні фізиці (для моделі переписуються після завантаження)
-    this.wheelRadius = PRIM.wheelRadius;
-    this.wheelBase = PRIM.wheelBase;
+    // Параметри, які потрібні фізиці (переписуються після завантаження моделі)
+    this.wheelRadius = 0.04;
+    this.wheelBase = 0.2;
+    this.wheels = [];
+    this.lights = null;
+    this.view = null;
 
     this.modelCache = new Map(); // id → підготовлена модель (щоб перемикання було миттєвим)
     this.loadToken = 0;          // щоб пізнє завантаження не перебило новіший вибір
     this.model = null;
 
     this.buildShadow(0.24, 0.42);
-    this.usePrimitive();
+    this.shadow.visible = false; // тінь з'являється разом з моделлю
   }
 
   // =====================================================================
-  // Вибір вигляду: config із js/models.js або null — примітиви.
-  // Якщо модель не завантажилась — лишаються примітиви, а помилка йде далі
+  // Вибір моделі: config із js/models.js.
+  // Поки нова вантажиться — видно попередню; якщо не завантажилась — вона й лишається, а помилка йде далі
   // =====================================================================
   async setModel(config) {
     const token = ++this.loadToken;
-    if (!config?.url) {
-      this.usePrimitive();
-      return;
-    }
     let prepared = this.modelCache.get(config.id);
     if (!prepared) {
-      try {
-        prepared = await prepareModel(config);
-      } catch (err) {
-        if (token === this.loadToken) this.usePrimitive();
-        throw err;
-      }
+      prepared = await prepareModel(config);
       this.modelCache.set(config.id, prepared);
     }
     if (token === this.loadToken) this.applyView(prepared); // поки вантажилось, могли вибрати іншу
@@ -76,8 +67,9 @@ export class Car extends THREE.Group {
   applyView(v) {
     if (this.view) this.remove(this.view);
     this.view = v.object;
-    this.model = v.isModel ? v.object : null;
+    this.model = v.object;
     this.add(this.view);
+    this.shadow.visible = true;
     for (const w of v.wheels) {
       w.spin.rotation.x = 0;
       w.steerPivot.rotation.y = 0;
@@ -94,85 +86,11 @@ export class Car extends THREE.Group {
     this.installLights(v.lights);
   }
 
-  usePrimitive() {
-    if (!this.primitiveView) this.primitiveView = this.buildPrimitive();
-    this.applyView(this.primitiveView);
-  }
-
   // Для налаштування нової моделі: які матеріали в ній є (викликай з консолі: carAR.car.listMaterials())
   listMaterials() {
     const names = new Set();
     this.model?.traverse((o) => { if (o.isMesh) names.add(o.material?.name); });
     return [...names];
-  }
-
-  // =====================================================================
-  // Вигляд 1: примітиви
-  // =====================================================================
-  buildPrimitive() {
-    const { wheelRadius: R, wheelWidth: W, wheelBase, track } = PRIM;
-    const group = new THREE.Group();
-
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xd8282f, roughness: 0.4, metalness: 0.2 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x223344, roughness: 0.1, metalness: 0.5 });
-
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.32), bodyMat);
-    body.position.y = R + 0.02;
-    group.add(body);
-
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.045, 0.14), glassMat);
-    cabin.position.set(0, body.position.y + 0.025 + 0.0225, -0.03);
-    group.add(cabin);
-
-    // Фари-коробочки
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xffffee });
-    const tailMat = new THREE.MeshStandardMaterial({ color: 0x550000 });
-    const lampGeo = new THREE.BoxGeometry(0.035, 0.015, 0.005);
-    const head = [], tail = [];
-    for (const x of [0.05, -0.05]) {
-      const h = new THREE.Mesh(lampGeo, headMat);
-      h.position.set(x, R + 0.025, 0.163);
-      const t = new THREE.Mesh(lampGeo, tailMat);
-      t.position.set(x, R + 0.025, -0.163);
-      group.add(h, t);
-      head.push(h.position.clone());
-      tail.push(t.position.clone());
-    }
-    const lights = {
-      head, tail, carLength: 0.32, carWidth: 0.16, frontZ: 0.16,
-      lensMaterials: [headMat], tailMaterials: [tailMat],
-    };
-
-    // Колеса: steerPivot (поворот) → spin (обертання) → меші
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
-    const hubMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.6, roughness: 0.3 });
-    const tireGeo = new THREE.CylinderGeometry(R, R, W, 24).rotateZ(Math.PI / 2);
-    const spokeGeo = new THREE.BoxGeometry(W * 1.05, R * 1.6, R * 0.3); // видно, що колесо крутиться
-
-    const makeWheel = (x, z, isFront) => {
-      const steerPivot = new THREE.Group();
-      steerPivot.position.set(x, R, z);
-      const spin = new THREE.Group();
-      spin.add(new THREE.Mesh(tireGeo, tireMat), new THREE.Mesh(spokeGeo, hubMat));
-      steerPivot.add(spin);
-      group.add(steerPivot);
-      return { steerPivot, spin, isFront };
-    };
-
-    const xSide = track / 2 + W / 2;
-    const wheels = [
-      makeWheel(+xSide, wheelBase / 2, true),   // переднє ліве
-      makeWheel(-xSide, wheelBase / 2, true),   // переднє праве
-      makeWheel(+xSide, -wheelBase / 2, false), // заднє ліве
-      makeWheel(-xSide, -wheelBase / 2, false), // заднє праве
-    ];
-
-    return {
-      object: group, isModel: false, wheels, lights,
-      wheelBase: PRIM.wheelBase, wheelRadius: R,
-      width: 0.22, length: 0.4,
-      realLength: 4.3, // примітив "грає роль" звичайного легковика
-    };
   }
 
   // =====================================================================
@@ -189,6 +107,7 @@ export class Car extends THREE.Group {
 
   // Кнопка "Фари": вимк → ближнє → дальнє → вимк. Повертає новий режим
   cycleLights() {
+    if (!this.lights) return this.lightsMode; // модель ще вантажиться
     this.lightsMode = this.lights.cycle();
     return this.lightsMode;
   }
@@ -251,6 +170,8 @@ export class Car extends THREE.Group {
   // input.throttle: -1..1 (вперед/назад), input.steer: -1..1 (вліво/вправо)
   // =====================================================================
   update(dt, input) {
+    if (!this.view) return; // модель ще не завантажилась
+
     // 1. Плавно наближаємо швидкість до бажаної
     // Більша машина — пропорційно більша швидкість і розгін (щоб "відчуття" було однакове)
     const s = this.sizeScale;
@@ -290,7 +211,7 @@ export class Car extends THREE.Group {
 }
 
 // =====================================================================
-// Вигляд 2: GLB-модель (див. tools/convert_car.py і js/models.js)
+// GLB-модель (див. tools/convert_car.py і js/models.js)
 // Очікувана ієрархія: Wheel_FL → Spin_FL (і так само FR, RL, RR)
 // =====================================================================
 let gltfLoader = null;
@@ -341,7 +262,7 @@ async function prepareModel(config) {
   const tail = findLamps(model, config.taillights || [], 'back') || guessLamps(box, 'back');
 
   return {
-    object: model, isModel: true, wheels, doors,
+    object: model, wheels, doors,
     wheelBase: Math.abs(fl.z - rl.z) * k,
     wheelRadius: fl.y * k, // центр колеса на висоті радіуса (низ шин на y = 0)
     width: size.x * k, length: size.z * k,

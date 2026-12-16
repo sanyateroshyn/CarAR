@@ -71,9 +71,10 @@ scene.add(car);
 
 // =====================================================================
 // Вибір моделі: по кнопці на кожну машинку (список — у js/models.js).
-// Поки модель вантажиться — їздить машинка з примітивів
+// Поки нова модель вантажиться — видно попередню
 // =====================================================================
-let modelIndex = 0;
+let modelIndex = 0;  // вибрана кнопкою
+let shownIndex = -1; // та, що зараз на сцені
 const modelButtons = CAR_MODELS.map((config, i) => {
   const b = document.createElement('button');
   b.className = 'btn';
@@ -92,11 +93,17 @@ async function selectModel(index) {
   try {
     await car.setModel(config);
   } catch (err) {
-    console.warn(`Модель "${config.name}" не завантажилась, показую примітиви:`, err);
-    if (index === modelIndex) setHint(`"${config.name}": файлу моделі ще нема — показую примітиви`);
+    console.warn(`Модель "${config.name}" не завантажилась:`, err);
+    if (index === modelIndex) {
+      setHint(`Не вдалося завантажити "${config.name}"`);
+      modelIndex = shownIndex; // лишається попередня — підсвічуємо її
+      modelButtons.forEach((b, i) => b.classList.toggle('active', i === shownIndex));
+    }
+    return;
   }
   if (index !== modelIndex) return; // поки вантажилось, вибрали іншу
-  if (car.model && hint.textContent.includes('файлу моделі ще нема')) setHint('');
+  shownIndex = index;
+  if (hint.textContent.startsWith('Не вдалося завантажити')) setHint('');
   setCarLength(sliderToLength(v)); // у моделі своя реальна довжина — перераховуємо
   syncSlider();
   updateDoorsButton();
