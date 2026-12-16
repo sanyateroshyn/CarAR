@@ -208,3 +208,33 @@ canvas {
 }
 #start .btn { padding: 0 32px; height: 56px; border-radius: 28px; font-size: 22px; }
 #start-msg { color: #fff; font-size: 14px; max-width: 80%; text-align: center; }
+
+/* ---------- Екран завантаження ---------- */
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: #2b2b2b;
+  color: #fff;
+}
+#loading-title { font-size: 28px; font-weight: 600; }
+#loading-bar {
+  width: min(260px, 70vw);
+  height: 10px;
+  border-radius: 5px;
+  background: var(--btn);
+  overflow: hidden;
+}
+#loading-fill {
+  width: 0;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+#loading-text { font-size: 14px; opacity: 0.8; }

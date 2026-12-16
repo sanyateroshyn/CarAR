@@ -41,7 +41,7 @@ export class Car extends THREE.Group {
     this.lights = null;
     this.view = null;
 
-    this.modelCache = new Map(); // id → підготовлена модель (щоб перемикання було миттєвим)
+    this.modelCache = new Map(); // id → Promise підготовленої моделі (щоб перемикання було миттєвим)
     this.loadToken = 0;          // щоб пізнє завантаження не перебило новіший вибір
     this.model = null;
 
@@ -55,12 +55,43 @@ export class Car extends THREE.Group {
   // =====================================================================
   async setModel(config) {
     const token = ++this.loadToken;
-    let prepared = this.modelCache.get(config.id);
-    if (!prepared) {
-      prepared = await prepareModel(config);
-      this.modelCache.set(config.id, prepared);
-    }
+    const prepared = await this.loadModel(config);
     if (token === this.loadToken) this.applyView(prepared); // поки вантажилось, могли вибрати іншу
+  }
+
+  // Завантажує модель один раз (повторні виклики, навіть паралельні, отримують той самий Promise)
+  loadModel(config, onProgress) {
+    let p = this.modelCache.get(config.id);
+    if (!p) {
+      p = prepareModel(config, onProgress);
+      this.modelCache.set(config.id, p);
+      p.catch(() => this.modelCache.delete(config.id)); // після збою можна спробувати знову
+    }
+    return p;
+  }
+
+  // Завантажити всі моделі наперед (екран завантаження). onProgress(0..1) — за байтами всіх файлів.
+  // Помилки окремих моделей не зупиняють решту: повертає список назв, що не завантажились
+  async preload(configs, onProgress) {
+    const loaded = configs.map(() => 0);
+    const total = configs.map(() => 0);
+    const report = () => {
+      const t = total.reduce((a, b) => a + b, 0);
+      // Поки розміри файлів невідомі — рахуємо по штуках
+      const f = total.every((x) => x > 0) ? loaded.reduce((a, b) => a + b, 0) / t : 0;
+      onProgress?.(Math.min(1, f));
+    };
+    const results = await Promise.allSettled(
+      configs.map((config, i) =>
+        this.loadModel(config, (e) => {
+          loaded[i] = e.loaded;
+          if (e.total) total[i] = e.total;
+          report();
+        })
+      )
+    );
+    onProgress?.(1);
+    return configs.filter((_, i) => results[i].status === 'rejected').map((c) => c.name);
   }
 
   // Ставить готовий вигляд: модель, колеса, параметри фізики, світло, тінь
@@ -225,8 +256,8 @@ function getLoader() {
   return gltfLoader;
 }
 
-async function prepareModel(config) {
-  const gltf = await getLoader().loadAsync(config.url);
+async function prepareModel(config, onProgress) {
+  const gltf = await getLoader().loadAsync(config.url, onProgress);
   const model = gltf.scene;
 
   // Масштаб до іграшки: беремо довжину моделі вздовж Z (модель експортована в реальних метрах)

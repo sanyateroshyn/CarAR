@@ -19,6 +19,9 @@ const btnLights = document.getElementById('btn-lights');
 const btnDoors = document.getElementById('btn-doors');
 const startScreen = document.getElementById('start');
 const btnStart = document.getElementById('btn-start');
+const loadingScreen = document.getElementById('loading');
+const loadingFill = document.getElementById('loading-fill');
+const loadingText = document.getElementById('loading-text');
 const startMsg = document.getElementById('start-msg');
 const joystick = new Joystick(document.getElementById('joystick'));
 const setHint = (text) => (hint.textContent = text);
@@ -179,7 +182,6 @@ sizeTrack.addEventListener('pointerup', endSize);
 sizeTrack.addEventListener('pointercancel', endSize);
 
 syncSlider();
-selectModel(0);
 
 // =====================================================================
 // Режим перегляду (без AR)
@@ -259,11 +261,27 @@ function launchAR() {
 }
 btnStart.addEventListener('click', launchAR);
 
-resetCarPreview(); // ПК: 3D-перегляд, керування стрілками/WASD; на телефоні — фон під стартовим екраном
-if (isMobile) {
-  if (needsTap) startScreen.hidden = false;
-  else launchAR();
+// =====================================================================
+// Старт: спершу вантажимо всі машинки (екран завантаження), потім — AR.
+// Після цього перемикання між машинками миттєве
+// =====================================================================
+async function boot() {
+  const failed = await car.preload(CAR_MODELS, (f) => {
+    const pct = Math.round(f * 100);
+    loadingFill.style.width = pct + '%';
+    loadingText.textContent = `Завантаження машинок… ${pct}%`;
+  });
+  await selectModel(0);
+  loadingScreen.hidden = true;
+  if (failed.length) setHint('Не вдалося завантажити: ' + failed.join(', '));
+
+  resetCarPreview(); // ПК: 3D-перегляд, керування стрілками/WASD; на телефоні — фон під стартовим екраном
+  if (isMobile) {
+    if (needsTap) startScreen.hidden = false;
+    else launchAR();
+  }
 }
+boot();
 
 // =====================================================================
 // Кнопки
