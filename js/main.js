@@ -1,27 +1,25 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Car, TOY_LENGTH } from './car.js';
+import { Car } from './car.js';
 import { Joystick } from './joystick.js';
 import { EightWallAR } from './ar-8thwall.js';
 import { CAR_MODELS } from './models.js';
 
 // Режими роботи:
-//   'preview' — звичайна 3D-сцена (ПК, будь-який телефон)
-//   'webxr'   — AR через WebXR (Android Chrome, під капотом ARCore)
-//   '8w'      — AR через 8th Wall Engine (iPhone і Android)
+//   'preview' — звичайна 3D-сцена (ПК; на телефоні — якщо AR не запустився)
+//   '8w'      — AR через 8th Wall Engine (iPhone і Android). На телефоні вмикається одразу
 let mode = 'preview';
 
 // ---------- DOM ----------
-const overlay = document.getElementById('overlay');
 const hint = document.getElementById('hint');
-const btnXR = document.getElementById('btn-xr');
-const btn8w = document.getElementById('btn-8w');
-const btnExit = document.getElementById('btn-exit');
+const modelsBar = document.getElementById('models');
 const btnPlace = document.getElementById('btn-place');
 const btnLights = document.getElementById('btn-lights');
-const btnModel = document.getElementById('btn-model');
 const btnDoors = document.getElementById('btn-doors');
+const startScreen = document.getElementById('start');
+const btnStart = document.getElementById('btn-start');
+const startMsg = document.getElementById('start-msg');
 const joystick = new Joystick(document.getElementById('joystick'));
 const setHint = (text) => (hint.textContent = text);
 
@@ -33,7 +31,6 @@ window.addEventListener('unhandledrejection', (e) => setHint('Помилка: ' 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.xr.enabled = true;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -73,14 +70,23 @@ const car = new Car();
 scene.add(car);
 
 // =====================================================================
-// Вибір моделі (список — у js/models.js). Поки модель вантажиться — їздить машинка з примітивів
+// Вибір моделі: по кнопці на кожну машинку (список — у js/models.js).
+// Поки модель вантажиться — їздить машинка з примітивів
 // =====================================================================
 let modelIndex = 0;
+const modelButtons = CAR_MODELS.map((config, i) => {
+  const b = document.createElement('button');
+  b.className = 'btn';
+  b.textContent = config.short || config.name;
+  b.addEventListener('click', () => selectModel(i));
+  modelsBar.appendChild(b);
+  return b;
+});
 
 async function selectModel(index) {
   modelIndex = index;
   const config = CAR_MODELS[index];
-  btnModel.textContent = '🚗 ' + config.name;
+  modelButtons.forEach((b, i) => b.classList.toggle('active', i === index));
   // Масштаб зберігаємо "у положенні повзунка": 1:1 лишається 1:1 і для нової машини
   const v = lengthToSlider(car.length);
   try {
@@ -90,18 +96,17 @@ async function selectModel(index) {
     if (index === modelIndex) setHint(`"${config.name}": файлу моделі ще нема — показую примітиви`);
   }
   if (index !== modelIndex) return; // поки вантажилось, вибрали іншу
-  if (car.model && hint.textContent.includes('файлу моделі ще нема')) setHint(config.name);
+  if (car.model && hint.textContent.includes('файлу моделі ще нема')) setHint('');
   setCarLength(sliderToLength(v)); // у моделі своя реальна довжина — перераховуємо
   syncSlider();
   updateDoorsButton();
 }
 
-btnModel.addEventListener('click', () => selectModel((modelIndex + 1) % CAR_MODELS.length));
-
 // =====================================================================
 // Повзунок розміру: логарифмічна шкала від 10 см до реальної довжини авто
 // (на лінійній шкалі весь "іграшковий" діапазон зайняв би 2% повзунка)
 // =====================================================================
+const sizeControl = document.getElementById('size-control');
 const sizeTrack = document.getElementById('size-track');
 const sizeFill = document.getElementById('size-fill');
 const sizeThumb = document.getElementById('size-thumb');
@@ -124,8 +129,7 @@ function updateSizeLabel() {
   const L = car.length;
   const text = L < 1 ? `${Math.round(L * 100)} см` : `${L.toFixed(2)} м`;
   const scale = car.realLength / L;
-  const scaleText =
-    scale < 1.05 ? '1:1 (реальний)' : scale < 10 ? `1:${scale.toFixed(1)}` : `1:${Math.round(scale)}`;
+  const scaleText = scale < 1.05 ? '1:1' : scale < 10 ? `1:${scale.toFixed(1)}` : `1:${Math.round(scale)}`;
   sizeLabel.innerHTML = `${text}<small>${scaleText}</small>`;
 }
 
@@ -141,7 +145,8 @@ function syncSlider() {
   updateSizeLabel();
 }
 
-// Перетягування пальцем/мишею: положення = висота точки дотику на треку
+// Перетягування пальцем/мишею: положення = висота точки дотику на треку.
+// Поки тягнемо — біля повзунка видно розмір і масштаб
 let sizePointer = null;
 function onSizePointer(e) {
   if (e.pointerId !== sizePointer) return;
@@ -154,11 +159,14 @@ function onSizePointer(e) {
 sizeTrack.addEventListener('pointerdown', (e) => {
   sizePointer = e.pointerId;
   sizeTrack.setPointerCapture(e.pointerId); // рухи поза треком теж приходять сюди
+  sizeControl.classList.add('dragging');
   onSizePointer(e);
 });
 sizeTrack.addEventListener('pointermove', onSizePointer);
 const endSize = (e) => {
-  if (e.pointerId === sizePointer) sizePointer = null;
+  if (e.pointerId !== sizePointer) return;
+  sizePointer = null;
+  sizeControl.classList.remove('dragging');
 };
 sizeTrack.addEventListener('pointerup', endSize);
 sizeTrack.addEventListener('pointercancel', endSize);
@@ -166,20 +174,19 @@ sizeTrack.addEventListener('pointercancel', endSize);
 syncSlider();
 selectModel(0);
 
+// =====================================================================
+// Режим перегляду (без AR)
+// =====================================================================
 function setPreviewVisible(on) {
   scene.background = on ? PREVIEW_BG : null;
   car.setGroundPool(!on); // в AR світло фар малюємо плямою на землі (справжньої підлоги там нема)
   previewGroup.visible = on;
   controls.enabled = on;
-  btnXR.hidden = !on || !xrSupported;
-  btn8w.hidden = !on;
-  btnExit.hidden = on;
 }
 
 function resetCarPreview() {
   scene.add(car);
   car.position.set(0, 0, 0);
-  car.rotation.set(0, 0, 0);
   car.speed = 0;
   car.visible = true;
   camera.fov = 60;
@@ -191,6 +198,7 @@ function resetCarPreview() {
   camera.position.copy(savedCamera.position).multiplyScalar(car.sizeScale);
   controls.target.copy(savedCamera.target).multiplyScalar(car.sizeScale);
   controls.update();
+  car.faceCamera(camera); // як і в AR: мордою до нас під 45°, морда вправо
 }
 
 function backToPreview() {
@@ -198,78 +206,19 @@ function backToPreview() {
   setPreviewVisible(true);
   resetCarPreview();
   btnPlace.textContent = 'Поставити';
-  setHint('Режим перегляду (без AR)');
+  setHint('');
 }
 
 // =====================================================================
-// WebXR (Android)
-// =====================================================================
-let xrSupported = false;
-let hitTestSource = null;
-let xrCarPlaced = false;
-
-const reticle = new THREE.Mesh(
-  new THREE.RingGeometry(0.06, 0.08, 32).rotateX(-Math.PI / 2),
-  new THREE.MeshBasicMaterial({ color: 0xffffff })
-);
-reticle.matrixAutoUpdate = false;
-reticle.visible = false;
-scene.add(reticle);
-
-async function checkXRSupport() {
-  xrSupported = !!navigator.xr && (await navigator.xr.isSessionSupported('immersive-ar').catch(() => false));
-  btnXR.hidden = !xrSupported || mode !== 'preview';
-}
-
-async function startXR() {
-  const session = await navigator.xr.requestSession('immersive-ar', {
-    requiredFeatures: ['hit-test'],
-    optionalFeatures: ['dom-overlay'],
-    domOverlay: { root: overlay },
-  });
-  renderer.xr.setReferenceSpaceType('local');
-  await renderer.xr.setSession(session);
-
-  const viewerSpace = await session.requestReferenceSpace('viewer');
-  hitTestSource = await session.requestHitTestSource({ space: viewerSpace });
-
-  mode = 'webxr';
-  setPreviewVisible(false);
-  btnExit.hidden = true; // у WebXR вихід — системною кнопкою "назад"
-  car.visible = false;
-  xrCarPlaced = false;
-  xrPicking = false;
-  setHint('Поводи телефоном над підлогою, потім торкнись екрана');
-
-  session.addEventListener('select', () => {
-    if (!xrCarPlaced) placeCarXR();
-  });
-  session.addEventListener('end', () => {
-    hitTestSource?.cancel();
-    hitTestSource = null;
-    reticle.visible = false;
-    backToPreview();
-  });
-}
-
-function placeCarXR() {
-  if (!reticle.visible) return;
-  car.position.setFromMatrixPosition(reticle.matrix);
-  car.speed = 0;
-  car.visible = true;
-  xrCarPlaced = true;
-  xrPicking = false;
-  setHint('Керуй джойстиком');
-}
-
-// =====================================================================
-// 8th Wall Engine (iPhone і Android)
+// AR: 8th Wall Engine (iPhone і Android)
 // =====================================================================
 let eightWall = null;
+const debugEl = document.getElementById('debug');
+const showDebug = new URLSearchParams(location.search).has('debug'); // ?debug — висота телефона, FOV
 
 async function startEightWall() {
   // Без await перед start(): iPhone дає дозвіл на датчики лише одразу після тапу
-  eightWall = new EightWallAR({ scene, camera, renderer, onStatus: setHint, debugEl: document.getElementById('debug') });
+  eightWall = new EightWallAR({ scene, camera, renderer, onStatus: setHint, debugEl: showDebug ? debugEl : null });
   const starting = eightWall.start();
   mode = '8w';
   setPreviewVisible(false);
@@ -277,43 +226,47 @@ async function startEightWall() {
   try {
     await starting;
   } catch (err) {
-    stopEightWall();
+    eightWall?.stop();
+    eightWall = null;
+    backToPreview();
     throw err;
   }
 }
 
-function stopEightWall() {
-  eightWall?.stop();
-  eightWall = null;
-  backToPreview();
-}
+// Телефон чи планшет (iPad з iPadOS видає себе за Mac, але має сенсорний екран)
+const isIOS =
+  /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const isMobile = isIOS || /Android/i.test(navigator.userAgent);
+// iOS дає дозвіл на датчики руху лише у відповідь на дотик (Chrome теж має requestPermission,
+// але дозволяє без дотику — тому перевіряємо саме iOS)
+const needsTap = isIOS && typeof window.DeviceMotionEvent?.requestPermission === 'function';
 
-function stopCurrentAR() {
-  if (mode === '8w') stopEightWall();
+function launchAR() {
+  startScreen.hidden = true;
+  startEightWall().catch((err) => {
+    console.error(err);
+    startMsg.textContent = 'AR не запустився: ' + err.message;
+    startScreen.hidden = false; // можна спробувати ще раз
+  });
+}
+btnStart.addEventListener('click', launchAR);
+
+resetCarPreview(); // ПК: 3D-перегляд, керування стрілками/WASD; на телефоні — фон під стартовим екраном
+if (isMobile) {
+  if (needsTap) startScreen.hidden = false;
+  else launchAR();
 }
 
 // =====================================================================
 // Кнопки
 // =====================================================================
-const showError = (err) => {
-  console.error(err);
-  setHint('Помилка: ' + err.message);
-};
-
-btnXR.addEventListener('click', () => startXR().catch(showError));
-btn8w.addEventListener('click', () => startEightWall().catch(showError));
-btnExit.addEventListener('click', () => stopCurrentAR());
 
 // Коли машинка вже стоїть, мітка схована: перше натискання показує її знову ("Сюди"), друге — ставить
-let xrPicking = false;
 btnPlace.addEventListener('click', () => {
   let picking = false;
-  if (mode === 'webxr') {
-    if (xrCarPlaced && !xrPicking) xrPicking = picking = true;
-    else placeCarXR();
-  } else if (mode === '8w') {
-    picking = eightWall?.place(car) && eightWall.placed;
-  } else resetCarPreview();
+  if (mode === '8w') picking = eightWall?.place(car) && eightWall.placed;
+  else resetCarPreview();
   btnPlace.textContent = picking ? 'Сюди' : 'Поставити';
 });
 
@@ -336,30 +289,14 @@ btnDoors.addEventListener('click', () => {
   updateDoorsButton();
 });
 
-// Дотик до джойстика/кнопок не повинен вважатися "тапом по AR-сцені" у WebXR
-for (const el of [joystick.base, btnPlace, btnLights, btnModel, btnDoors, document.getElementById('size-control')]) {
-  el.addEventListener('beforexrselect', (e) => e.preventDefault());
-}
-
 // =====================================================================
 // Головний цикл
 // =====================================================================
 const clock = new THREE.Clock();
 const prevCarPos = new THREE.Vector3();
 
-renderer.setAnimationLoop((time, frame) => {
+renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
-
-  if (mode === 'webxr' && frame && hitTestSource) {
-    const results = frame.getHitTestResults(hitTestSource);
-    if (results.length > 0) {
-      const pose = results[0].getPose(renderer.xr.getReferenceSpace());
-      reticle.matrix.fromArray(pose.transform.matrix);
-      reticle.visible = !xrCarPlaced || xrPicking;
-    } else {
-      reticle.visible = false;
-    }
-  }
 
   if (mode === '8w') eightWall?.update();
 
@@ -399,8 +336,6 @@ setInterval(() => {
   joystick.value.y = (up ? 1 : 0) - (down ? 1 : 0);
   joystick.value.x = (right ? 1 : 0) - (left ? 1 : 0);
 }, 16);
-
-checkXRSupport();
 
 // Для налагодження з консолі: carAR.camera, carAR.eightWall.reality тощо
 window.carAR = {

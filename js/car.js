@@ -237,6 +237,15 @@ export class Car extends THREE.Group {
     return TOY_LENGTH * this.sizeScale;
   }
 
+  // Розвертає машинку мордою до камери під кутом 45°, морда — у праву частину екрана.
+  // Напрям = бісектриса між "до глядача" і "вправо на екрані" (обидва — в площині підлоги)
+  faceCamera(camera) {
+    const toViewer = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion).setY(0).normalize();
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).setY(0).normalize();
+    const front = toViewer.add(right);
+    this.rotation.set(0, Math.atan2(front.x, front.z), 0); // перед машинки = локальна +Z
+  }
+
   // =====================================================================
   // Рух
   // input.throttle: -1..1 (вперед/назад), input.steer: -1..1 (вліво/вправо)

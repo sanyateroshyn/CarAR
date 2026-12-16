@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>AR Машинка</title>
   <link rel="stylesheet" href="style.css" />
 
@@ -17,27 +17,18 @@
   </script>
 </head>
 <body>
-  <!-- Цей елемент стає DOM Overlay у WebXR: HTML поверх камери -->
   <div id="overlay">
-    <div id="topbar">
-      <div class="row">
-        <button id="btn-xr" class="pill" hidden>AR (WebXR)</button>
-        <button id="btn-8w" class="pill">AR (8th Wall)</button>
-        <button id="btn-exit" class="pill exit" hidden>Вийти</button>
-        <button id="btn-model" class="pill model">Машина</button>
-      </div>
-      <div id="hint">Режим перегляду (без AR)</div>
-      <div id="debug" hidden></div>
-    </div>
+    <!-- Вибір машинки: кнопки створюються з js/models.js -->
+    <div id="models"></div>
+    <div id="hint"></div>
+    <div id="debug" hidden></div>
 
-    <!-- Розмір машинки: від іграшки до реального авто -->
+    <!-- Розмір машинки: від іграшки (низ) до реального авто (верх) -->
     <div id="size-control">
-      <div id="size-label">35 см<small>1:12</small></div>
       <div id="size-track">
         <div id="size-fill"></div>
-        <div id="size-thumb"></div>
+        <div id="size-thumb"><div id="size-label"></div></div>
       </div>
-      <div class="size-end">10 см</div>
     </div>
 
     <div id="joystick" class="joystick">
@@ -45,12 +36,16 @@
     </div>
 
     <div id="buttons">
-      <button id="btn-place" class="round">Поставити</button>
-      <div class="btn-row">
-        <button id="btn-doors" class="round" hidden>Двері</button>
-        <button id="btn-lights" class="round">Фари</button>
-      </div>
+      <button id="btn-doors" class="btn" hidden>Двері</button>
+      <button id="btn-lights" class="btn">Фари</button>
+      <button id="btn-place" class="btn">Поставити</button>
     </div>
+  </div>
+
+  <!-- iPhone дає доступ до датчиків руху лише після дотику — тому один тап на старті -->
+  <div id="start" hidden>
+    <button id="btn-start" class="btn accent">Запустити AR</button>
+    <div id="start-msg"></div>
   </div>
 
   <script type="module" src="js/main.js"></script>

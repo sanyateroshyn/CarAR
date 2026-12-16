@@ -1,3 +1,12 @@
+/* Кольори з макета (menu.pdf) */
+:root {
+  --accent: #ff0a87;   /* рожевий: активне, повзунок, джойстик */
+  --btn: #5a5a5a;      /* кнопки дій */
+  --btn-top: #757575;  /* кнопки вибору машинки */
+  --track: #b5b5b5;    /* незаповнена частина повзунка */
+  --pad: 16px;
+}
+
 * { box-sizing: border-box; }
 
 html, body {
@@ -5,10 +14,11 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: #222;
-  font-family: system-ui, sans-serif;
+  font-family: system-ui, -apple-system, sans-serif;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 canvas {
@@ -25,12 +35,9 @@ canvas {
   z-index: 0;
 }
 
-.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.pill.exit { background: #c0392b; }
-.pill.model { background: rgba(0, 0, 0, 0.55); }
 [hidden] { display: none !important; }
 
-/* Оверлей на весь екран; сам він не ловить дотики, лише його кнопки */
+/* Оверлей на весь екран; сам він не ловить дотики, лише його елементи */
 #overlay {
   position: fixed;
   inset: 0;
@@ -38,155 +45,166 @@ canvas {
   z-index: 10;
 }
 #overlay button,
-#overlay .joystick { pointer-events: auto; }
+#overlay .joystick,
+#size-track { pointer-events: auto; }
 
-#topbar {
+/* ---------- Кнопки (спільний стиль) ---------- */
+.btn {
+  height: 44px;
+  border: 3px solid transparent;
+  border-radius: 22px;
+  background: var(--btn);
+  color: #fff;
+  font: 500 20px/1 system-ui, -apple-system, sans-serif;
+  touch-action: manipulation;
+}
+.btn:active { filter: brightness(1.25); }
+.btn.on { border-color: var(--accent); }
+.btn.accent { background: var(--accent); }
+
+/* ---------- Вибір машинки (вгорі) ---------- */
+#models {
   position: absolute;
-  top: 12px;
-  left: 0;
-  right: 0;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: var(--pad);
+  right: var(--pad);
   display: flex;
-  flex-direction: column;
-  align-items: center;
   gap: 8px;
 }
+#models .btn {
+  flex: 1;
+  height: 48px;
+  border-radius: 24px;
+  background: var(--btn-top);
+  font-size: 22px;
+}
+#models .btn.active { border-color: var(--accent); }
 
 #hint {
-  color: #fff;
-  background: rgba(0, 0, 0, 0.45);
-  padding: 6px 12px;
-  border-radius: 12px;
-  font-size: 14px;
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 72px);
+  left: var(--pad);
+  right: var(--pad);
   text-align: center;
+  color: #fff;
+  font-size: 13px;
+  text-shadow: 0 0 4px #000, 0 0 2px #000;
 }
+#hint:empty { display: none; }
 
 #debug {
-  color: #ffe082;
-  background: rgba(0, 0, 0, 0.55);
-  padding: 4px 10px;
-  border-radius: 10px;
-  font: 12px/1.4 ui-monospace, Menlo, monospace;
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 94px);
+  left: var(--pad);
+  right: var(--pad);
   text-align: center;
+  color: #ffe082;
+  font: 11px/1.4 ui-monospace, Menlo, monospace;
+  text-shadow: 0 0 3px #000;
 }
 
-.pill {
-  font-size: 16px;
-  padding: 10px 20px;
-  border-radius: 24px;
-  border: none;
-  background: #2b7cff;
+/* ---------- Повзунок розміру (праворуч) ---------- */
+/* Сам трек широкий (44px), щоб легко попадати пальцем; видима смужка — ::before і #size-fill */
+#size-control {
+  position: absolute;
+  right: calc(var(--pad) - 14px);
+  top: 22%;
+  height: 40%;
+}
+#size-track {
+  position: relative;
+  width: 44px;
+  height: 100%;
+  touch-action: none;
+  cursor: pointer;
+}
+#size-track::before,
+#size-fill {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 10px;
+  margin-left: -5px;
+  border-radius: 5px;
+}
+#size-track::before { top: 0; bottom: 0; background: var(--track); }
+#size-fill { bottom: 0; background: var(--accent); }
+#size-thumb {
+  position: absolute;
+  left: 50%;
+  width: 32px;
+  height: 32px;
+  margin: 0 0 -16px -16px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--accent);
+}
+/* Підпис розміру — лише поки тягнеш повзунок */
+#size-label {
+  position: absolute;
+  right: 40px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: var(--btn);
   color: #fff;
+  font-size: 14px;
+  text-align: right;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
 }
+#size-label small { display: block; opacity: 0.75; font-size: 11px; }
+#size-control.dragging #size-label { opacity: 1; }
 
-/* ---------- Джойстик ---------- */
+/* ---------- Джойстик (ліворуч унизу) ---------- */
 .joystick {
   position: absolute;
-  left: 24px;
-  bottom: 32px;
-  width: 140px;
-  height: 140px;
+  left: var(--pad);
+  bottom: calc(env(safe-area-inset-bottom) + 20px);
+  width: 150px;
+  height: 150px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.18);
-  border: 2px solid rgba(255, 255, 255, 0.5);
+  background: #808080;
+  border: 4px solid var(--accent);
   touch-action: none;
 }
 .joystick .knob {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 60px;
-  height: 60px;
-  margin: -30px 0 0 -30px;
+  width: 66px;
+  height: 66px;
+  margin: -33px 0 0 -33px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--accent);
   will-change: transform;
 }
 
-/* ---------- Повзунок розміру (праворуч, посередині) ---------- */
-#size-control {
+/* ---------- Кнопки дій (праворуч унизу) ---------- */
+#buttons {
   position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-60%);
+  right: var(--pad);
+  bottom: calc(env(safe-area-inset-bottom) + 20px);
+  width: min(170px, calc(100vw - 150px - 3 * var(--pad)));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---------- Стартовий екран (iPhone) ---------- */
+#start {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  pointer-events: auto;
-  color: #fff;
-  font-size: 13px;
-  text-align: center;
+  justify-content: center;
+  gap: 14px;
+  background: rgba(0, 0, 0, 0.55);
 }
-#size-label {
-  background: rgba(0, 0, 0, 0.45);
-  border-radius: 10px;
-  padding: 4px 8px;
-  min-width: 64px;
-}
-#size-label small { display: block; opacity: 0.75; font-size: 11px; }
-.size-end { font-size: 11px; opacity: 0.8; text-shadow: 0 0 3px #000; }
-
-/* Власний вертикальний повзунок (pointer events) — однаково працює на iPhone, Android і ПК.
-   Сам трек широкий (44px), щоб легко попадати пальцем; видима смужка — ::before */
-#size-track {
-  position: relative;
-  width: 44px;
-  height: 200px;
-  touch-action: none;
-  cursor: pointer;
-}
-#size-track::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 0;
-  bottom: 0;
-  width: 6px;
-  margin-left: -3px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.45);
-}
-#size-fill {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 6px;
-  margin-left: -3px;
-  border-radius: 3px;
-  background: #2b7cff;
-}
-#size-thumb {
-  position: absolute;
-  left: 50%;
-  width: 26px;
-  height: 26px;
-  margin: 0 0 -13px -13px;
-  border-radius: 50%;
-  background: #fff;
-  border: 3px solid #2b7cff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-}
-
-/* ---------- Кнопки ---------- */
-#buttons {
-  position: absolute;
-  right: 24px;
-  bottom: 32px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 16px;
-}
-.btn-row { display: flex; gap: 16px; }
-.round {
-  width: 84px;
-  height: 84px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.6);
-  background: rgba(0, 0, 0, 0.4);
-  color: #fff;
-  font-size: 13px;
-  touch-action: manipulation;
-}
-.round:active { background: rgba(43, 124, 255, 0.7); }
-.round.on { background: rgba(255, 200, 40, 0.75); color: #000; }
+#start .btn { padding: 0 32px; height: 56px; border-radius: 28px; font-size: 22px; }
+#start-msg { color: #fff; font-size: 14px; max-width: 80%; text-align: center; }

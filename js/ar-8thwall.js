@@ -240,11 +240,10 @@ export class EightWallAR {
     } else if (this.placed && !this.picking) {
       text = 'Керуй джойстиком';
     } else if (this.hit) {
-      text = `Кільце: ${HIT_INFO[this.hit.type].name} — натисни "Поставити"`;
+      text = `Наведи кільце на підлогу і натисни "Поставити"`;
     } else {
       text = 'Наведи камеру на підлогу';
     }
-    if (!this.placed || this.picking) text += ` · точок: ${this.pointCount || 0}`;
     if (text !== this.lastText) {
       this.lastText = text;
       this.onStatus(text);
@@ -263,9 +262,7 @@ export class EightWallAR {
       return this.picking || !this.placed;
     }
     car.position.copy(this.hit.position);
-    // Розвертаємо машинку "від нас" — туди, куди дивиться камера
-    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-    car.rotation.set(0, Math.atan2(dir.x, dir.z), 0);
+    car.faceCamera(this.camera); // мордою до нас під 45°, морда дивиться вправо
     car.speed = 0;
     car.visible = true;
     this.placed = true;
