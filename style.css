@@ -1,9 +1,10 @@
-/* Кольори з макета (menu.pdf) */
+/* Кольори з макетів (REF/): елементи напівпрозорі — крізь них видно камеру */
 :root {
-  --accent: #ff0a87;   /* рожевий: активне, повзунок, джойстик */
-  --btn: #5a5a5a;      /* кнопки дій */
-  --btn-top: #757575;  /* кнопки вибору машинки */
-  --track: #b5b5b5;    /* незаповнена частина повзунка */
+  --accent: #ff0a87;                 /* рожевий: активне, повзунок, джойстик */
+  --btn: rgba(0, 0, 0, 0.55);        /* кнопки дій */
+  --btn-top: rgba(0, 0, 0, 0.5);     /* кнопки вибору машинки */
+  --track: rgba(0, 0, 0, 0.35);      /* незаповнена частина повзунка */
+  --joy-base: rgba(0, 0, 0, 0.12);   /* коло джойстика — майже прозоре, лише рожевий обідок */
   --pad: 16px;
 }
 
@@ -57,7 +58,14 @@ canvas {
   color: #fff;
   font: 500 20px/1 system-ui, -apple-system, sans-serif;
   touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
 }
+.btn .icon { width: 24px; height: 24px; color: var(--accent); flex: none; }
 .btn:active { filter: brightness(1.25); }
 .btn.on { border-color: var(--accent); }
 .btn.accent { background: var(--accent); }
@@ -167,7 +175,7 @@ canvas {
   width: 150px;
   height: 150px;
   border-radius: 50%;
-  background: #808080;
+  background: var(--joy-base);
   border: 4px solid var(--accent);
   touch-action: none;
 }
@@ -227,7 +235,7 @@ canvas {
   width: min(260px, 70vw);
   height: 10px;
   border-radius: 5px;
-  background: var(--btn);
+  background: #555;
   overflow: hidden;
 }
 #loading-fill {

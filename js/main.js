@@ -214,7 +214,7 @@ function backToPreview() {
   mode = 'preview';
   setPreviewVisible(true);
   resetCarPreview();
-  btnPlace.textContent = 'Поставити';
+  updatePlaceButton();
   setHint('');
 }
 
@@ -232,6 +232,7 @@ async function startEightWall() {
   mode = '8w';
   setPreviewVisible(false);
   car.visible = false;
+  updatePlaceButton();
   try {
     await starting;
   } catch (err) {
@@ -287,13 +288,24 @@ boot();
 // Кнопки
 // =====================================================================
 
-// Коли машинка вже стоїть, мітка схована: перше натискання показує її знову ("Сюди"), друге — ставить
+// Розмістити: два стани кнопки (див. REF/ar_place&replace.pdf)
+//   "📍 Розмістити" — машинка стоїть; натискання показує кільце, щоб вибрати нове місце
+//   "✅ Сюди"       — йде вибір місця (кільце видно); натискання ставить машинку в кільце
+const PIN_ICON =
+  '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" ' +
+  'd="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.6a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2z"/></svg>';
+
+function updatePlaceButton() {
+  const picking = mode === '8w' && eightWall && (!eightWall.placed || eightWall.picking);
+  btnPlace.innerHTML = picking ? '✅ Сюди' : `${PIN_ICON} Розмістити`;
+}
+
 btnPlace.addEventListener('click', () => {
-  let picking = false;
-  if (mode === '8w') picking = eightWall?.place(car) && eightWall.placed;
+  if (mode === '8w') eightWall?.place(car);
   else resetCarPreview();
-  btnPlace.textContent = picking ? 'Сюди' : 'Поставити';
+  updatePlaceButton();
 });
+updatePlaceButton();
 
 // Фари: вимк → ближнє → дальнє → вимк
 const LIGHT_LABELS = ['Фари', 'Ближнє', 'Дальнє'];

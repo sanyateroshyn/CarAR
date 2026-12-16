@@ -240,7 +240,7 @@ export class EightWallAR {
     } else if (this.placed && !this.picking) {
       text = 'Керуй джойстиком';
     } else if (this.hit) {
-      text = `Наведи кільце на підлогу і натисни "Поставити"`;
+      text = `Наведи кільце на підлогу і натисни "Сюди"`;
     } else {
       text = 'Наведи камеру на підлогу';
     }
