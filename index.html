@@ -23,8 +23,10 @@
     <div id="hint"></div>
     <div id="debug" hidden></div>
 
-    <!-- Тюнінг (лише машинки з tuning у js/models.js): обвіс, капот, колір -->
+    <!-- Тюнінг (лише машинки з tuning у js/models.js): обвіс, капот, колір.
+         Панель унизу; поки вона відкрита — джойстик і кнопки сховані -->
     <div id="tuning" hidden>
+      <div class="tune-head"><span>Тюнінг</span><button id="btn-tuning-done" class="chip done">Готово</button></div>
       <div class="tune-row"><span>Обвіс</span><div class="chips" id="tune-kits"></div></div>
       <div class="tune-row"><span>Капот</span><div class="chips" id="tune-hoods"></div></div>
       <div class="tune-row"><span>Колір</span><div class="chips" id="tune-colors"></div></div>

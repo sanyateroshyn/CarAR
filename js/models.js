@@ -14,7 +14,9 @@
 //   windows    — матеріали скла вікон, які треба затонувати
 //   windowTint — сила тонування: 0 — прозоре, 1 — повністю чорне (за замовчуванням 0.92)
 //   tuning     — (необов'язково) панель "Тюнінг": обвіси, капоти й кольори. Деталі-варіанти в GLB
-//                позначені extras kits / hood (див. tools/convert_mps.py); перший у списку — за замовчуванням
+//                позначені extras kits / hood (див. tools/convert_mps.py); перший у списку — за замовчуванням.
+//                pearl: true — перламутрова фарба; kits[].wide + wideTrack — винести колеса для широкого кузова
+//   openDoors  — false: не відчиняти двері, навіть якщо вони є в моделі (кнопки "Двері" не буде)
 // Якщо headlights/taillights не знайдено — фари ставляться приблизно за габаритами моделі.
 
 export const CAR_MODELS = [
@@ -47,25 +49,23 @@ export const CAR_MODELS = [
     taillights: ['tail_lamp_kit00_brakelight_off'],
     windows: ['window'],
     windowTint: 0.6,
+    openDoors: false, // двері й багажник у моделі є, але не відчиняються
     tuning: {
       kits: [
         { id: 'KIT00', label: 'Сток' },
         { id: 'KIT01', label: '1' },
         { id: 'KIT02', label: '2' },
         { id: 'KIT03', label: '3' },
-        { id: 'KIT04', label: '4' },
-        { id: 'KITW01', label: 'W1', wide: true }, // широкий кузов
-        { id: 'KITW02', label: 'W2', wide: true },
-        { id: 'KITW03', label: 'W3', wide: true },
-        { id: 'KITW04', label: 'W4', wide: true },
       ],
-      wideTrack: 0.04, // м — на скільки виносити колеса з широким кузовом
       hoods: [
         { id: 'KIT00', label: 'Сток' },
-        ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: `STYLE0${n}`, label: String(n) })),
+        { id: 'STYLE01', label: '1' },
+        { id: 'STYLE02', label: '2' },
+        { id: 'STYLE03', label: '3' },
       ],
       paintMaterial: 'paint',
-      colors: ['#1b3a8c', '#c41e3a', '#f2f2f2', '#1a1a1a', '#8c9198', '#ff6a00', '#ffd21f', '#2f8f4e', '#ff0a87'],
+      pearl: true, // перламутр: лак + переливи кольору під різними кутами
+      colors: ['#1b3a8c', '#c41e3a', '#f2f2f2', '#111111'], // синій, червоний, білий, чорний
     },
   },
 ];

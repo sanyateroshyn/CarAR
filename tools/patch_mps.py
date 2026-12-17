@@ -8,6 +8,8 @@
 Що виправляє:
   - чорні грані підлоги/перегородки багажника, що потрапили в кришку (Gate_*_BODY_A, матеріал black,
     всередині машини) — повертаються на кузов, інакше при відчиненому багажнику стирчать у повітрі.
+  - лишає лише 4 перші варіанти тюнінгу (KEEP_KITS / KEEP_HOODS), решту деталей видаляє —
+    так їх і в застосунку нема (js/models.js), і файл менший.
 Позначки тюнінгу (extras kits / hood) зберігаються.
 """
 import sys
@@ -21,10 +23,22 @@ SRC, DST = argv[0], argv[1]
 # Задня поверхня кришки — на glTF z < -1.84; все, що ближче до центру, — всередині кузова
 INSIDE_Y = 1.84   # Blender y = -glTF z
 
+KEEP_KITS = {'KIT00', 'KIT01', 'KIT02', 'KIT03'}            # сток + 3 обвіси (широкі кузови KITW — прибрано)
+KEEP_HOODS = {'KIT00', 'STYLE01', 'STYLE02', 'STYLE03'}     # сток + 3 капоти
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
 scene = bpy.context.scene
 body = scene.objects['Body']
+
+# Зайві варіанти тюнінгу
+removed = 0
+for ob in list(scene.objects):
+    kits, hood = ob.get('kits'), ob.get('hood')
+    if (kits and not KEEP_KITS & set(kits.split())) or (hood and not KEEP_HOODS & set(hood.split())):
+        bpy.data.objects.remove(ob, do_unlink=True)
+        removed += 1
+print(f'removed {removed} tuning parts')
 
 
 def move_faces(src, name, pred):

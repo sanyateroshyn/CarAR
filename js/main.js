@@ -19,6 +19,8 @@ const btnLights = document.getElementById('btn-lights');
 const btnDoors = document.getElementById('btn-doors');
 const btnTuning = document.getElementById('btn-tuning');
 const tuningPanel = document.getElementById('tuning');
+const btnTuningDone = document.getElementById('btn-tuning-done');
+const overlay = document.getElementById('overlay');
 const startScreen = document.getElementById('start');
 const btnStart = document.getElementById('btn-start');
 const loadingScreen = document.getElementById('loading');
@@ -346,7 +348,7 @@ function buildTuningChips(cfg) {
       b.className = color ? 'chip color' : 'chip';
       b.dataset.value = value;
       if (color) {
-        b.style.background = color;
+        b.style.backgroundColor = color; // відблиск зверху — з style.css
         b.setAttribute('aria-label', color);
       } else {
         b.textContent = label;
@@ -389,14 +391,17 @@ function updateTuning() {
     buildTuningChips(t.config);
     tuningFor = t;
   }
-  btnTuning.classList.toggle('on', !tuningPanel.hidden);
+  // Поки панель відкрита — джойстик і кнопки сховані (style.css), машинка стоїть
+  overlay.classList.toggle('tuning-open', !tuningPanel.hidden);
   markTuning();
 }
 
-btnTuning.addEventListener('click', () => {
-  tuningPanel.hidden = !tuningPanel.hidden;
+function setTuningOpen(open) {
+  tuningPanel.hidden = !open;
   updateTuning();
-});
+}
+btnTuning.addEventListener('click', () => setTuningOpen(true));
+btnTuningDone.addEventListener('click', () => setTuningOpen(false));
 
 // =====================================================================
 // Головний цикл

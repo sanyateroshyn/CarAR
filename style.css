@@ -47,7 +47,6 @@ canvas {
 }
 #overlay button,
 #overlay .joystick,
-#tuning .chips,
 #size-track { pointer-events: auto; }
 
 /* ---------- Кнопки (спільний стиль) ---------- */
@@ -112,53 +111,51 @@ canvas {
   text-shadow: 0 0 3px #000;
 }
 
-/* ---------- Панель тюнінгу (під кнопками машинок) ---------- */
+/* ---------- Панель тюнінгу (унизу, замість джойстика і кнопок) ---------- */
 #tuning {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 96px);
   left: var(--pad);
-  right: calc(var(--pad) + 40px); /* праворуч — повзунок розміру */
-  max-width: 520px;
-  padding: 8px 10px;
-  border-radius: 20px;
+  right: var(--pad);
+  bottom: calc(env(safe-area-inset-bottom) + 20px);
+  padding: 10px 12px 12px;
+  border-radius: 24px;
   background: var(--btn);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
   color: #fff;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
+#overlay.tuning-open .joystick,
+#overlay.tuning-open #buttons { display: none; }
+.tune-head { display: flex; align-items: center; justify-content: space-between; }
+.tune-head > span { font-size: 18px; font-weight: 600; padding-left: 4px; }
 .tune-row { display: flex; align-items: center; gap: 8px; }
-.tune-row > span { flex: none; width: 52px; font-size: 13px; opacity: 0.8; }
-/* Ряд гортається пальцем, якщо не влазить */
-.chips {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  touch-action: pan-x;
-  padding: 2px;
-}
-.chips::-webkit-scrollbar { display: none; }
+.tune-row > span { flex: none; width: 56px; font-size: 14px; opacity: 0.8; }
+.chips { flex: 1; display: flex; gap: 8px; }
 .chip {
-  flex: none;
-  min-width: 40px;
-  height: 34px;
-  padding: 0 10px;
+  flex: 1;
+  height: 40px;
+  padding: 0 8px;
   border: 3px solid transparent;
-  border-radius: 17px;
+  border-radius: 20px;
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
-  font: 500 15px/1 system-ui, -apple-system, sans-serif;
+  font: 500 16px/1 system-ui, -apple-system, sans-serif;
   touch-action: manipulation;
 }
 .chip.active { border-color: var(--accent); }
+.chip.done { flex: none; padding: 0 18px; background: var(--accent); }
+/* Кольори — кружечки з відблиском, як у перламутрової фарби */
 .chip.color {
-  min-width: 34px;
-  width: 34px;
+  flex: none;
+  width: 40px;
   padding: 0;
+  margin-right: auto;
   border: 3px solid rgba(255, 255, 255, 0.35);
+  background-image: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 45%),
+    linear-gradient(135deg, rgba(255, 220, 255, 0.25), rgba(160, 255, 240, 0.2));
 }
 .chip.color.active { border-color: var(--accent); box-shadow: 0 0 0 2px #fff inset; }
 

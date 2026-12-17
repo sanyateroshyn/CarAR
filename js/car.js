@@ -298,12 +298,12 @@ async function prepareModel(config, onProgress) {
   // Двері (необов'язково): Door_XX з pivot на петлях. Ліві (L) відчиняються в +X, праві — в -X.
   // Trunk — кришка багажника з петлею вгорі: піднімається поворотом навколо X
   const doors = [];
-  for (const key of ['FL', 'FR', 'RL', 'RR']) {
+  if (config.openDoors !== false) for (const key of ['FL', 'FR', 'RL', 'RR']) {
     const pivot = model.getObjectByName(`Door_${key}`);
     if (pivot) doors.push({ pivot, axis: 'y', angle: (key[1] === 'L' ? -1 : 1) * DOOR_OPEN_ANGLE });
   }
   const trunk = model.getObjectByName('Trunk');
-  if (trunk) doors.push({ pivot: trunk, axis: 'x', angle: TRUNK_OPEN_ANGLE });
+  if (trunk && config.openDoors !== false) doors.push({ pivot: trunk, axis: 'x', angle: TRUNK_OPEN_ANGLE });
 
   // Параметри для фізики — з реальних позицій коліс (у масштабі іграшки)
   const fl = wheels[0].steerPivot.position;
@@ -344,15 +344,35 @@ function visibleBox(model) {
 // Деталі-варіанти позначені в GLB полями userData.kits / userData.hood (див. tools/convert_mps.py)
 function prepareTuning(model, cfg) {
   const variants = [];
-  const paints = new Set();
+  const paints = new Map(); // матеріал з GLB → матеріал фарби (той самий або перламутровий)
   model.traverse((o) => {
     if (o.userData.kits || o.userData.hood) variants.push(o);
-    if (o.isMesh && o.material?.name === (cfg.paintMaterial || 'paint')) paints.add(o.material);
+    if (!o.isMesh || o.material?.name !== (cfg.paintMaterial || 'paint')) return;
+    if (!paints.has(o.material)) paints.set(o.material, cfg.pearl ? pearlPaint(o.material) : o.material);
+    o.material = paints.get(o.material);
   });
   const state = { kit: cfg.kits[0].id, hood: cfg.hoods[0].id, color: cfg.colors[0] };
-  const t = { config: cfg, state, variants, paints: [...paints] };
+  const t = { config: cfg, state, variants, paints: [...new Set(paints.values())] };
   for (const o of variants) o.visible = isVariantShown(o, state);
   return t;
+}
+
+// Перламутрова фарба: шар лаку (чіткі відблиски) + іридесценція — тонка плівка, через яку
+// відблиски переливаються іншим відтінком залежно від кута (як у перламутру)
+function pearlPaint(src) {
+  return new THREE.MeshPhysicalMaterial({
+    name: src.name,
+    color: src.color,
+    side: src.side,
+    metalness: 0.45,
+    roughness: 0.3,
+    clearcoat: 1,
+    clearcoatRoughness: 0.04,
+    iridescence: 0.7,
+    iridescenceIOR: 1.5,
+    iridescenceThicknessRange: [250, 600],
+    envMapIntensity: 1.2,
+  });
 }
 
 function isVariantShown(o, state) {
