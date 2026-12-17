@@ -234,6 +234,23 @@ for key, sgn in (('FL', 1), ('FR', -1)):
     print(f'DOORCARD {key}: {len(card.data.polygons)} faces')
     DOOR_PARTS[key].append(card.name)
 
+# Зовнішні ручки дверей (і накладки під ними) — частина кузова; у кожного обвісу кузов свій,
+# тому ручку вирізаємо з кожного й лишаємо їй той самий список kits
+HANDLE_X = (-0.31, 0.80)   # у межах дверей, без краю крила й стійки
+HANDLE_Y = 0.8             # на зовнішній поверхні
+HANDLE_Z = (0.2, 1.0)
+for body_name in [n for n, (field, _) in VARIANT.items() if n.endswith('_BODY_A')]:
+    body = objs[body_name]
+    for key, sgn in (('FL', 1), ('FR', -1)):
+        def is_handle(f, sgn=sgn):
+            c = f.calc_center_median()
+            return (HANDLE_X[0] < c.x < HANDLE_X[1] and sgn * c.y > HANDLE_Y
+                    and HANDLE_Z[0] < c.z < HANDLE_Z[1])
+        h = split_faces(body, f'Handle_{key}_{body_name}', is_handle)
+        h['kits'] = body['kits']
+        print(f'HANDLE {key} {body_name}: {len(h.data.polygons)} faces')
+        DOOR_PARTS[key].append(h.name)
+
 # ---------------------------------------------------------------------------
 # 3. Колеса: 4 копії шини і гальм. Ліві — дзеркальні (щоб супорт лишився з того ж боку осі)
 # ---------------------------------------------------------------------------
