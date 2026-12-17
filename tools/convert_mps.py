@@ -200,6 +200,41 @@ for o in objs.values():
             me.materials[i] = make_material(mt.name)
 
 # ---------------------------------------------------------------------------
+# 2б. Обшивка дверей — частина меша салону. Вирізаємо грані салону, що лежать біля дверей
+#     (по довжині — у межах дверей, ззовні від DOOR_CARD_Y, нижче вікна) — вони відчиняються з дверима
+# ---------------------------------------------------------------------------
+DOOR_CARD_Y = 0.62          # сама обшивка — площина на |y| ~0.70 (з динаміком і ручкою), салон доходить до 0.77
+DOOR_CARD_X = (-0.40, 0.86)  # уздовж машини: межі дверей
+DOOR_CARD_Z = 1.0            # вище — стійки й дах
+
+
+def split_faces(src, name, pred):
+    """Переносить грані src, для яких pred(face) == True, в новий об'єкт name"""
+    dst = src.copy()
+    dst.data = src.data.copy()
+    dst.name = name
+    for k in list(dst.keys()):
+        del dst[k]
+    scene.collection.objects.link(dst)
+    for ob, keep_sel in ((dst, True), (src, False)):
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if pred(f) != keep_sel], context='FACES')
+        bm.to_mesh(ob.data)
+        bm.free()
+    return dst
+
+
+interior = objs['KIT00_INTERIORHI_A']
+for key, sgn in (('FL', 1), ('FR', -1)):
+    def is_card(f, sgn=sgn):
+        c = f.calc_center_median()   # за центром: великі грані обшивки виходять кутами за межі
+        return sgn * c.y >= DOOR_CARD_Y and DOOR_CARD_X[0] <= c.x <= DOOR_CARD_X[1] and c.z <= DOOR_CARD_Z
+    card = split_faces(interior, f'DoorCard_{key}', is_card)
+    print(f'DOORCARD {key}: {len(card.data.polygons)} faces')
+    DOOR_PARTS[key].append(card.name)
+
+# ---------------------------------------------------------------------------
 # 3. Колеса: 4 копії шини і гальм. Ліві — дзеркальні (щоб супорт лишився з того ж боку осі)
 # ---------------------------------------------------------------------------
 def copy_obj(src, name, matrix, mirror):
