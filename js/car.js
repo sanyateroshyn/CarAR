@@ -351,7 +351,8 @@ function prepareTuning(model, cfg) {
     if (!paints.has(o.material)) paints.set(o.material, cfg.pearl ? pearlPaint(o.material) : o.material);
     o.material = paints.get(o.material);
   });
-  const state = { kit: cfg.kits[0].id, hood: cfg.hoods[0].id, color: cfg.colors[0] };
+  // Обвіси й капоти — необов'язкові (у машинки можуть бути лише кольори)
+  const state = { kit: cfg.kits?.[0].id, hood: cfg.hoods?.[0].id, color: cfg.defaultColor || cfg.colors?.[0] };
   const t = { config: cfg, state, variants, paints: [...new Set(paints.values())] };
   for (const o of variants) o.visible = isVariantShown(o, state);
   return t;
@@ -385,9 +386,9 @@ function isVariantShown(o, state) {
 function applyTuning(v) {
   const { config, state, variants, paints } = v.tuning;
   for (const o of variants) o.visible = isVariantShown(o, state);
-  for (const m of paints) m.color.set(state.color);
+  if (state.color) for (const m of paints) m.color.set(state.color);
   // Широкий кузов — ширші арки: колеса виносимо назовні (координати моделі — у метрах)
-  const wide = config.kits.find((k) => k.id === state.kit)?.wide ? config.wideTrack || 0 : 0;
+  const wide = config.kits?.find((k) => k.id === state.kit)?.wide ? config.wideTrack || 0 : 0;
   for (const w of v.wheels) w.steerPivot.position.x = w.baseX + Math.sign(w.baseX) * wide;
 }
 

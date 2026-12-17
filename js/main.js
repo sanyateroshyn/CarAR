@@ -360,9 +360,11 @@ function buildTuningChips(cfg) {
       return b;
     }));
   };
-  make(tuneRows.kit, 'kit', cfg.kits.map((k) => ({ value: k.id, label: k.label })));
-  make(tuneRows.hood, 'hood', cfg.hoods.map((h) => ({ value: h.id, label: h.label })));
-  make(tuneRows.color, 'color', cfg.colors.map((c) => ({ value: c, color: c })));
+  make(tuneRows.kit, 'kit', (cfg.kits || []).map((k) => ({ value: k.id, label: k.label })));
+  make(tuneRows.hood, 'hood', (cfg.hoods || []).map((h) => ({ value: h.id, label: h.label })));
+  make(tuneRows.color, 'color', (cfg.colors || []).map((c) => ({ value: c, color: c })));
+  // Ряди без варіантів (напр. у машинки лише кольори) — ховаємо
+  for (const row of Object.values(tuneRows)) row.parentElement.hidden = row.children.length === 0;
 }
 
 // Підсвітити вибране

@@ -15,9 +15,13 @@
 //   windowTint — сила тонування: 0 — прозоре, 1 — повністю чорне (за замовчуванням 0.92)
 //   tuning     — (необов'язково) панель "Тюнінг": обвіси, капоти й кольори. Деталі-варіанти в GLB
 //                позначені extras kits / hood (див. tools/convert_mps.py); перший у списку — за замовчуванням.
-//                pearl: true — перламутрова фарба; kits[].wide + wideTrack — винести колеса для широкого кузова
+//                Усі поля необов'язкові: лише { paintMaterial, colors } — тоді в панелі тільки ряд "Колір".
+//                defaultColor — колір на старті (інакше перший); pearl: true — перламутрова фарба; kits[].wide + wideTrack — винести колеса для широкого кузова
 //   openDoors  — false: не відчиняти двері, навіть якщо вони є в моделі (кнопки "Двері" не буде)
 // Якщо headlights/taillights не знайдено — фари ставляться приблизно за габаритами моделі.
+
+// Кольори для панелі "Тюнінг" — однакові для всіх машинок: синій, червоний, білий, чорний (перламутрові)
+const COLORS = ['#1b3a8c', '#c41e3a', '#f2f2f2', '#111111'];
 
 export const CAR_MODELS = [
   {
@@ -29,6 +33,7 @@ export const CAR_MODELS = [
     taillights: ['Brakelamp'],
     windows: ['Window Glass'],
     windowTint: 0.92, // салону не видно
+    tuning: { paintMaterial: 'Body', pearl: true, colors: COLORS, defaultColor: '#c41e3a' }, // лише колір; рідний — червоний
   },
   {
     id: 'car2',
@@ -39,6 +44,7 @@ export const CAR_MODELS = [
     taillights: ['r_glass'],
     windows: ['d_glass', 'r_glass0'],
     windowTint: 0.15, // легке тонування — салон видно
+    tuning: { paintMaterial: 'body', pearl: true, colors: COLORS, defaultColor: '#c41e3a' },
   },
   {
     id: 'mps',
@@ -65,7 +71,7 @@ export const CAR_MODELS = [
       ],
       paintMaterial: 'paint',
       pearl: true, // перламутр: лак + переливи кольору під різними кутами
-      colors: ['#1b3a8c', '#c41e3a', '#f2f2f2', '#111111'], // синій, червоний, білий, чорний
+      colors: COLORS,
     },
   },
 ];
