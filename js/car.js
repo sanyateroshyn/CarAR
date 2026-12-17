@@ -17,6 +17,7 @@ const STEER_SPEED = THREE.MathUtils.degToRad(180); // рад/с — як шви�
 // Двері: кут повного відчинення і швидкість
 const DOOR_OPEN_ANGLE = THREE.MathUtils.degToRad(65);
 const DOOR_SPEED = THREE.MathUtils.degToRad(110); // рад/с
+const TRUNK_OPEN_ANGLE = THREE.MathUtils.degToRad(75); // кришка багажника (петля вгорі)
 
 export class Car extends THREE.Group {
   constructor() {
@@ -26,7 +27,7 @@ export class Car extends THREE.Group {
     this.steer = 0;      // поточний кут передніх коліс, рад
     this.lightsMode = LIGHTS_OFF;
     this.groundPool = false; // пляма світла фар на землі (потрібна лише в AR)
-    this.doors = [];         // { pivot, sign } — є лише в моделей з дверима (Door_XX)
+    this.doors = [];         // { pivot, axis, angle } — двері (Door_XX) і кришка багажника (Trunk), якщо є в моделі
     this.doorsOpen = false;
     this.doorAngle = 0;      // 0 — зачинені, 1 — відчинені
 
@@ -175,7 +176,7 @@ export class Car extends THREE.Group {
     // Плавний старт і зупинка, як у справжніх дверей
     const t = this.doorAngle;
     const eased = t * t * (3 - 2 * t);
-    for (const d of this.doors) d.pivot.rotation.y = d.sign * eased * DOOR_OPEN_ANGLE;
+    for (const d of this.doors) d.pivot.rotation[d.axis] = eased * d.angle;
   }
 
   setGroundPool(enabled) {
@@ -294,12 +295,15 @@ async function prepareModel(config, onProgress) {
     if (!steerPivot || !spin) throw new Error(`У моделі ${config.url} нема Wheel_${key} / Spin_${key}`);
     wheels.push({ steerPivot, spin, isFront: key[0] === 'F', baseX: steerPivot.position.x });
   }
-  // Двері (необов'язково): Door_XX з pivot на петлях. Ліві (L) відчиняються в +X, праві — в -X
+  // Двері (необов'язково): Door_XX з pivot на петлях. Ліві (L) відчиняються в +X, праві — в -X.
+  // Trunk — кришка багажника з петлею вгорі: піднімається поворотом навколо X
   const doors = [];
   for (const key of ['FL', 'FR', 'RL', 'RR']) {
     const pivot = model.getObjectByName(`Door_${key}`);
-    if (pivot) doors.push({ pivot, sign: key[1] === 'L' ? -1 : 1 });
+    if (pivot) doors.push({ pivot, axis: 'y', angle: (key[1] === 'L' ? -1 : 1) * DOOR_OPEN_ANGLE });
   }
+  const trunk = model.getObjectByName('Trunk');
+  if (trunk) doors.push({ pivot: trunk, axis: 'x', angle: TRUNK_OPEN_ANGLE });
 
   // Параметри для фізики — з реальних позицій коліс (у масштабі іграшки)
   const fl = wheels[0].steerPivot.position;

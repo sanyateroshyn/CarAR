@@ -42,7 +42,7 @@ export const CAR_MODELS = [
     id: 'mps',
     name: 'Mazda 3 MPS',
     short: 'MPS',
-    url: 'models/mps.glb', // з CarModel/MPS/MAZDASPEED3.obj через tools/convert_mps.py
+    url: 'models/mps.glb', // CarModel/MPS/mps.glb (4 двері + багажник) через tools/patch_mps.py
     headlights: ['head_glass', 'head_reflector_kit00_headlight_on'],
     taillights: ['tail_lamp_kit00_brakelight_off'],
     windows: ['window'],
