@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>CarAR</title>
+  <style>
+    :root { --accent: #ff0a87; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #222; color: #fff;
+      font-family: system-ui, -apple-system, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    [hidden] { display: none !important; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; }
+    #xr8-canvas { z-index: 0; }
+    #unity-canvas { z-index: 1; background: transparent; }
+    #status { position: fixed; z-index: 10; top: calc(env(safe-area-inset-top) + 72px); left: 16px; right: 16px;
+      text-align: center; font-size: 13px; text-shadow: 0 0 4px #000; pointer-events: none; }
+    #safe-area { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+    .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+    #loading { z-index: 30; background: #2b2b2b; }
+    #start { z-index: 20; background: rgba(0, 0, 0, .55); }
+    h1 { margin: 0; font-size: 28px; font-weight: 600; }
+    #bar { width: min(260px, 70vw); height: 10px; border-radius: 5px; background: #555; overflow: hidden; }
+    #fill { width: 0; height: 100%; background: var(--accent); }
+    #text, #start-msg { font-size: 14px; opacity: .8; max-width: 80%; text-align: center; }
+    #btn-start { height: 56px; padding: 0 32px; border: 0; border-radius: 28px; background: var(--accent); color: #fff; font: 500 22px system-ui, sans-serif; }
+    .credit { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 16px); font-size: 11px; color: #bbb; text-align: center; }
+    .credit.model { bottom: calc(env(safe-area-inset-bottom) + 52px); }
+    .credit a { color: inherit; }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="safe-area"></div>
+  <div id="status"></div>
+
+  <!-- iPhone дає доступ до датчиків лише після дотику -->
+  <div id="start" class="screen" hidden>
+    <button id="btn-start">Запустити AR</button>
+    <div id="start-msg"></div>
+  </div>
+
+  <div id="loading" class="screen">
+    <h1>AR Машинка</h1>
+    <div id="bar"><div id="fill"></div></div>
+    <div id="text">Завантаження…</div>
+    <!-- Вимога ліцензії 8th Wall: вказати автора рушія -->
+    <a class="credit" href="https://8thwall.org/docs/engine/license">AR: 8th Wall XR Engine © Niantic Spatial, Inc.<br>XR Engine License Agreement, без гарантій</a>
+    <!-- Вимога CC BY 4.0: автор моделі, джерело, ліцензія, позначка про зміни -->
+    <div class="credit model">Модель <a href="https://sketchfab.com/3d-models/mazda-cx-5-1018748bcbe842149a1a20af1c9ef092">Mazda CX-5</a> — Nieve5677, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, зі змінами</div>
+  </div>
+
+  <script>
+    // Unity 7 beta з JSPI падає на першому ж дотику (SuspendError у touchEventHandlerFunc).
+    // Без цих двох функцій завантажувач Unity сам переходить на звичайний режим. Має бути до Web.loader.js
+    delete WebAssembly.promising;
+    delete WebAssembly.Suspending;
+  </script>
+  <script src="carar-debug.js"></script>
+  <script src="carar-8thwall.js"></script>
+  <script src="carar-quality.js"></script>
+  <script src="Build/Web.loader.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    CarAR.onStatus = (t) => { $('status').textContent = t; };
+    window.addEventListener('error', (e) => CarAR.onStatus('JS помилка: ' + e.message));
+    window.addEventListener('unhandledrejection', (e) => CarAR.onStatus('Помилка: ' + (e.reason?.message || e.reason)));
+
+    const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // iPad видає себе за Mac
+    const isMobile = isIOS || /Android/i.test(navigator.userAgent);
+    const needsTap = isIOS && typeof window.DeviceMotionEvent?.requestPermission === 'function';
+
+    function launchAR() {
+      $('start').hidden = true;
+      CarAR.start().catch((err) => {
+        console.error(err);
+        CarAR.stop();
+        CarAR.onStatus('');
+        $('start-msg').textContent = 'AR не запустився: ' + err.message;
+        $('start').hidden = false;
+      });
+    }
+    $('btn-start').addEventListener('click', launchAR);
+
+    createUnityInstance($('unity-canvas'), {
+      arguments: [],
+      dataUrl: 'Build/Web.data.unityweb',
+      frameworkUrl: 'Build/Web.framework.js.unityweb',
+      codeUrl: 'Build/Web.wasm.unityweb',
+      streamingAssetsUrl: 'StreamingAssets',
+      companyName: "DefaultCompany",
+      productName: "CarAR",
+      productVersion: "0.1.0",
+      devicePixelRatio: Math.min(window.devicePixelRatio, Number(new URLSearchParams(location.search).get('scale')) || 2), // ?scale=1.5 — для проб
+      webglContextAttributes: { alpha: true, premultipliedAlpha: true }, // прозоре полотно поверх камери
+    }, (p) => {
+      $('fill').style.width = Math.round(p * 100) + '%';
+      $('text').textContent = 'Завантаження… ' + Math.round(p * 100) + '%';
+    }).then((instance) => {
+      window.unityInstance = instance;
+      CarARQuality.start(instance);
+      $('loading').hidden = true;
+      if (!isMobile) return; // ПК — режим перегляду
+      if (needsTap) $('start').hidden = false;
+      else launchAR();
+    }).catch((err) => { $('text').textContent = 'Помилка завантаження: ' + (err?.message || err); });
+  </script>
+</body>
+</html>
